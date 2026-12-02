@@ -1,0 +1,147 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserVaultProfile(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.quotaLimitBytes is int && data.quotaLimitBytes > 0 && data.quotaLimitBytes <= 53687091200 &&
+             data.usedStorageBytes is int && data.usedStorageBytes >= 0 && data.usedStorageBytes <= 53687091200 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVideoItem(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.originalFileName is string && data.originalFileName.size() >= 1 && data.originalFileName.size() <= 180 &&
+             data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 80 &&
+             data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 53687091200 &&
+             data.durationMs is int && data.durationMs >= 0 &&
+             data.checksumSha256 is string && data.checksumSha256.size() <= 128 &&
+             data.cloudState in ['LOCAL_ONLY', 'UPLOADING', 'CLOUD_SYNCED', 'CLOUD_UNCONFIGURED'] &&
+             (!('cloudStoragePath' in data) || (data.cloudStoragePath is string && data.cloudStoragePath.size() <= 300)) &&
+             (!('thumbnailDataUri' in data) || (data.thumbnailDataUri is string && data.thumbnailDataUri.size() <= 100000)) &&
+             data.uploadedDeviceName is string && data.uploadedDeviceName.size() >= 1 && data.uploadedDeviceName.size() <= 80 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVaultDevice(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 80 &&
+             data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 40 &&
+             data.offlineVideoCount is int && data.offlineVideoCount >= 0 &&
+             data.offlineUsedBytes is int && data.offlineUsedBytes >= 0 && data.offlineUsedBytes <= 53687091200 &&
+             data.lastSyncAt is timestamp && data.lastSyncAt <= request.time &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'email', 'displayName', 'quotaLimitBytes', 'usedStorageBytes', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'quotaLimitBytes', 'usedStorageBytes', 'createdAt', 'updatedAt']) &&
+                       isValidUserVaultProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserVaultProfile(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'usedStorageBytes', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /videos/{videoId} {
+        allow get: if isOwner(userId) && isValidId(videoId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(videoId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'originalFileName', 'mimeType', 'sizeBytes',
+                           'durationMs', 'checksumSha256', 'cloudState', 'uploadedDeviceName',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'originalFileName', 'mimeType', 'sizeBytes',
+                           'durationMs', 'checksumSha256', 'cloudState', 'cloudStoragePath',
+                           'thumbnailDataUri', 'uploadedDeviceName', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidVideoItem(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(videoId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidVideoItem(incoming(), userId) && (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'cloudState', 'cloudStoragePath', 'checksumSha256', 'sizeBytes',
+                             'durationMs', 'thumbnailDataUri', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(videoId);
+      }
+
+      match /devices/{deviceId} {
+        allow get: if isOwner(userId) && isValidId(deviceId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(deviceId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'deviceName', 'platform', 'offlineVideoCount',
+                           'offlineUsedBytes', 'lastSyncAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'deviceName', 'platform', 'offlineVideoCount',
+                           'offlineUsedBytes', 'lastSyncAt', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidVaultDevice(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(deviceId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidVaultDevice(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'deviceName', 'offlineVideoCount', 'offlineUsedBytes', 'lastSyncAt', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(deviceId);
+      }
+    }
+  }
+}

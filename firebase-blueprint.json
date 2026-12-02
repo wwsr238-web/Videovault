@@ -1,0 +1,95 @@
+{
+  "entities": {
+    "UserVaultProfile": {
+      "title": "UserVaultProfile",
+      "description": "Authenticated user's personal video vault account and 50 GB storage quota summary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "email": { "type": "string", "description": "Owner email address from authenticated session." },
+        "displayName": { "type": "string", "description": "Owner display name." },
+        "quotaLimitBytes": { "type": "integer", "description": "Maximum storage quota in bytes (50 GB = 53687091200)." },
+        "usedStorageBytes": { "type": "integer", "description": "Total used storage in bytes across vault videos." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "email", "displayName", "quotaLimitBytes", "usedStorageBytes", "createdAt", "updatedAt"]
+    },
+    "VideoItem": {
+      "title": "VideoItem",
+      "description": "Metadata for a user's personal vault video synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "title": { "type": "string", "description": "User-facing video title." },
+        "originalFileName": { "type": "string", "description": "Original source file name." },
+        "mimeType": { "type": "string", "description": "Video MIME type." },
+        "sizeBytes": { "type": "integer", "description": "File size in bytes." },
+        "durationMs": { "type": "integer", "description": "Video duration in milliseconds." },
+        "checksumSha256": { "type": "string", "description": "SHA-256 checksum for integrity verification." },
+        "cloudState": {
+          "type": "string",
+          "enum": ["LOCAL_ONLY", "UPLOADING", "CLOUD_SYNCED", "CLOUD_UNCONFIGURED"],
+          "description": "Cloud storage sync state."
+        },
+        "cloudStoragePath": { "type": "string", "description": "Optional remote object path in cloud storage." },
+        "thumbnailDataUri": { "type": "string", "description": "Optional compact JPEG data URI preview thumbnail." },
+        "uploadedDeviceName": { "type": "string", "description": "Device model that first added the video." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId",
+        "title",
+        "originalFileName",
+        "mimeType",
+        "sizeBytes",
+        "durationMs",
+        "checksumSha256",
+        "cloudState",
+        "uploadedDeviceName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VaultDevice": {
+      "title": "VaultDevice",
+      "description": "Registered mobile device linked to the user's vault account for offline preparation tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "deviceName": { "type": "string", "description": "Readable device model name." },
+        "platform": { "type": "string", "description": "Operating system platform." },
+        "offlineVideoCount": { "type": "integer", "description": "Count of videos stored offline on this device." },
+        "offlineUsedBytes": { "type": "integer", "description": "Local offline storage used in bytes." },
+        "lastSyncAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last sync." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId",
+        "deviceName",
+        "platform",
+        "offlineVideoCount",
+        "offlineUsedBytes",
+        "lastSyncAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserVaultProfile" },
+      "description": "Owner-only vault profile and 50 GB quota summary."
+    },
+    "/users/{userId}/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/VideoItem" },
+      "description": "User's synced video library metadata."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/VaultDevice" },
+      "description": "Devices logged into the user's email account."
+    }
+  }
+}

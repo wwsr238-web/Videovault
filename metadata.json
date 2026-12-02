@@ -1,0 +1,6 @@
+{
+  "name": "Video Vault",
+  "description": "Personal video vault for storing, syncing across devices, transferring over local Wi-Fi, and watching videos offline anywhere.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
